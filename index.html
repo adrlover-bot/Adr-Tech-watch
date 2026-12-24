@@ -1,0 +1,380 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADR TechWatch — No ragebait, just the receipts.</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            gh: {
+              bg: '#0d1117',
+              surface: '#161b22',
+              surfaceHover: '#1c2128',
+              border: '#30363d',
+              borderMuted: '#21262d',
+              text: '#e6edf3',
+              muted: '#8b949e',
+              cyan: '#22d3ee',
+              emerald: '#10b981',
+              amber: '#f59e0b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Base styling & scrollbar polish */
+    html, body {
+      background-color: #0d1117;
+      color: #e6edf3;
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Hide scrollbar on horizontal filter pill strip for clean mobile UX */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth modal transition */
+    .modal-backdrop {
+      transition: opacity 0.2s ease-out;
+    }
+    .modal-panel {
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease-out;
+    }
+    .modal-open .modal-backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-open .modal-panel {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    .modal-closed .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-closed .modal-panel {
+      transform: translateY(16px) scale(0.98);
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- =====================================================================
+       1. HEADER & STICKY NAVIGATION
+       ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-[#0d1117]/90 backdrop-blur-md border-b border-gh-border">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <!-- Top Row: Brand & Search -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3.5 gap-3">
+        <!-- Brand Logo -->
+        <div class="flex items-center justify-between">
+          <a href="#" class="flex items-center gap-2.5 group focus:outline-none">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/10 shrink-0">
+              <svg class="w-4 h-4 text-[#0d1117]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-lg tracking-tight text-gh-text group-hover:text-white transition-colors">ADR TechWatch</span>
+                <span class="hidden xs:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-gh-surface border border-gh-border text-gh-muted uppercase tracking-wider">Beta</span>
+              </div>
+              <p class="text-[11px] font-mono text-gh-muted leading-tight">No ragebait, just the receipts.</p>
+            </div>
+          </a>
+
+          <!-- Mobile date indicator -->
+          <span class="sm:hidden font-mono text-[11px] text-gh-muted border border-gh-border rounded-md px-2 py-1 bg-gh-surface" id="mobileDate">
+            24 DEC
+          </span>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative w-full sm:w-72">
+          <svg class="w-4 h-4 text-gh-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Filter briefings or sources..."
+            aria-label="Search briefings"
+            class="w-full bg-gh-surface text-sm text-gh-text placeholder-gh-muted pl-9 pr-3 py-2 rounded-lg border border-gh-border focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 transition-all"
+          />
+        </div>
+      </div>
+
+      <!-- Bottom Row: Category Filter Pills -->
+      <div class="flex items-center justify-between pb-3 gap-4">
+        <nav id="categoryFilters" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5" aria-label="Category filters">
+          <!-- Populated dynamically via JS -->
+        </nav>
+        <span class="hidden sm:inline-block font-mono text-xs text-gh-muted shrink-0" id="desktopDate">
+          24 DEC 2026
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       MAIN CONTENT CONTAINER
+       ===================================================================== -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+
+    <!-- 2. FEATURED DAILY BRIEFING HERO -->
+    <section id="heroSection" aria-label="Featured Daily Briefing">
+      <!-- Populated dynamically via JS from the featured item -->
+    </section>
+
+    <!-- 3. FEED OF BRIEFINGS -->
+    <section aria-label="Briefings Feed" class="space-y-4">
+      <div class="flex items-center justify-between border-b border-gh-borderMuted pb-3">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-base sm:text-lg font-semibold text-gh-text tracking-tight">Latest Briefings</h2>
+          <span id="resultsCount" class="font-mono text-xs text-gh-muted bg-gh-surface border border-gh-border px-2 py-0.5 rounded-full">0</span>
+        </div>
+        <span class="font-mono text-[11px] text-gh-muted">Template / Sample Digests</span>
+      </div>
+
+      <!-- Responsive Card Grid -->
+      <div id="briefingsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <!-- Populated dynamically via JS -->
+      </div>
+
+      <!-- Empty Search State -->
+      <div id="emptyState" class="hidden text-center py-12 px-4 rounded-xl border border-dashed border-gh-border bg-gh-surface/40">
+        <p class="text-gh-text font-medium mb-1">No matching briefings found</p>
+        <p class="text-sm text-gh-muted mb-4">Try clearing your search or switching back to the "All" category.</p>
+        <button id="resetFiltersBtn" class="px-4 py-2 text-xs font-mono font-medium rounded-lg bg-gh-surface border border-gh-border text-cyan-400 hover:bg-gh-surfaceHover transition-colors">
+          Reset Filters
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       4. MINIMAL EDITORIAL / ABOUT FOOTER
+       ===================================================================== -->
+  <footer class="border-t border-gh-border bg-[#0b0e13] mt-12">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+      <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
+        <div class="max-w-xl space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h3 class="font-bold text-sm tracking-wide uppercase font-mono text-gh-text">ADR TechWatch Mission</h3>
+          </div>
+          <p class="text-sm text-gh-muted leading-relaxed">
+            <span class="text-gh-text font-medium">No ragebait, just the receipts.</span> Every briefing strips away hype, clickbait headlines, and hot takes to give you a 30-second TL;DR, a neutral chronological timeline, and direct primary-source links so you can verify everything yourself.
+          </p>
+        </div>
+
+        <div class="bg-gh-surface border border-gh-border rounded-lg p-3.5 max-w-xs w-full shrink-0">
+          <p class="font-mono text-[11px] uppercase tracking-wider text-cyan-400 mb-1">Editor Note</p>
+          <p class="text-xs text-gh-muted leading-relaxed">
+            Built as a single-file static app for GitHub Pages. To add a daily digest, edit the <code class="font-mono text-gh-text bg-gh-bg px-1 py-0.5 rounded">BRIEFINGS</code> array inside the script tag.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-5 border-t border-gh-borderMuted flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-gh-muted font-mono">
+        <span>© <span id="footerYear">2026</span> ADR TechWatch</span>
+        <span>Hosted on GitHub Pages · Mobile-First Static Prototype</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       DETAIL MODAL / DRAWER (TL;DR + TIMELINE + RECEIPTS + VIDEO)
+       ===================================================================== -->
+  <div id="detailModal" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 modal-closed" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <!-- Backdrop -->
+    <div id="modalBackdrop" class="modal-backdrop absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
+
+    <!-- Modal Panel -->
+    <div class="modal-panel relative z-10 w-full sm:max-w-2xl max-h-[90vh] flex flex-col bg-gh-surface border-t sm:border border-gh-border rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden">
+      <!-- Sticky Modal Header -->
+      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gh-border bg-gh-surface shrink-0">
+        <div class="space-y-1.5 min-w-0">
+          <div class="flex flex-wrap items-center gap-2" id="modalMeta"></div>
+          <h2 id="modalTitle" class="text-lg sm:text-xl font-bold text-gh-text leading-snug"></h2>
+        </div>
+        <button id="closeModalBtn" aria-label="Close briefing details" class="p-2 rounded-lg text-gh-muted hover:text-gh-text hover:bg-gh-surfaceHover border border-transparent hover:border-gh-border transition-colors shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Scrollable Modal Body -->
+      <div class="overflow-y-auto px-5 py-5 space-y-6">
+        <!-- 30-Second TL;DR -->
+        <div class="rounded-xl bg-gh-bg border border-gh-border p-4">
+          <div class="flex items-center gap-2 mb-3">
+            <svg class="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-cyan-400">30-Second TL;DR</h3>
+          </div>
+          <ul id="modalTldr" class="space-y-2 text-sm text-gh-text leading-relaxed"></ul>
+        </div>
+
+        <!-- Neutral Event Timeline -->
+        <div>
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-gh-muted mb-3">Neutral Event Timeline</h3>
+          <div id="modalTimeline" class="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-[6px] before:top-2 before:bottom-2 before:w-px before:bg-gh-border"></div>
+        </div>
+
+        <!-- Primary Sources / "The Receipts" -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-emerald-400">Primary Sources / The Receipts</h3>
+            <span class="font-mono text-[10px] text-gh-muted">Click to verify</span>
+          </div>
+          <div id="modalReceipts" class="space-y-2"></div>
+        </div>
+
+        <!-- Explainer Video Embed Placeholder (16:9) -->
+        <div>
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-gh-muted mb-3">Explainer Video</h3>
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden border border-gh-border bg-gh-bg flex flex-col items-center justify-center p-6 text-center group">
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(34,211,238,0.08),_transparent_70%)]"></div>
+            <div class="relative z-10 w-12 h-12 rounded-full bg-gh-surface border border-gh-border flex items-center justify-center mb-3 text-cyan-400 group-hover:scale-105 transition-transform">
+              <svg class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </div>
+            <p class="relative z-10 text-sm font-medium text-gh-text" id="modalVideoTitle">60-Second Breakdown Placeholder</p>
+            <p class="relative z-10 text-xs font-mono text-gh-muted mt-1">16:9 Embed Ready (YouTube / MP4 iframe)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-gh-border bg-[#0b0e13] shrink-0">
+        <span class="font-mono text-[11px] text-gh-muted truncate" id="modalFooterDate"></span>
+        <button id="copyLinkBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gh-surface border border-gh-border text-xs font-mono text-gh-text hover:border-cyan-400 hover:text-cyan-300 transition-colors shrink-0">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="copyBtnText">Copy Summary</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification (Replaces alert()) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-mono text-xs shadow-lg backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-200">
+    Summary copied to clipboard
+  </div>
+
+  <!-- =====================================================================
+       DATA & INTERACTION LOGIC
+       Edit the BRIEFINGS array below to publish your daily digests!
+       ===================================================================== -->
+  <script>
+    const CATEGORIES = ['All', 'AI', 'Big Tech', 'Open Source', 'Policy'];
+
+    const BRIEFINGS = [
+      {
+        id: 'brief-001',
+        featured: true,
+        category: 'AI',
+        status: 'Verified',
+        statusType: 'verified', // 'verified' (emerald) | 'developing' (amber)
+        date: 'Dec 24, 2026',
+        readTime: '2 min read',
+        title: 'Frontier Labs Standardize Model Provenance Watermarks Across API Outputs',
+        summary: 'Three major AI labs published a joint cryptographic signing spec allowing newsrooms and browsers to verify AI-generated text and media without storing user prompts.',
+        tldr: [
+          'Open technical spec released under a permissive license for embedding tamper-evident metadata.',
+          'Zero prompt logging required: verification relies on public-key signatures checked locally.',
+          'Independent benchmarks show negligible latency (< 4ms overhead) for standard text responses.'
+        ],
+        timeline: [
+          { date: 'Dec 12, 2026', fact: 'Draft working group proposal circulated on GitHub for public engineering review.' },
+          { date: 'Dec 19, 2026', fact: 'Open-source browser extension prototype demonstrated live signature checks.' },
+          { date: 'Dec 24, 2026', fact: 'Final v1.0 specification merged alongside reference SDKs in Python and TypeScript.' }
+        ],
+        receipts: [
+          { label: 'Joint Cryptographic Provenance Spec (v1.0)', outlet: 'GitHub', url: 'https://github.com/' },
+          { label: 'Independent Latency & Robustness Audit', outlet: 'arXiv', url: 'https://arxiv.org/' },
+          { label: 'Official Engineering Blog Summary', outlet: 'Primary Doc', url: 'https://example.com/' }
+        ],
+        videoTitle: 'How Cryptographic AI Watermarks Actually Work (90s)'
+      },
+      {
+        id: 'brief-002',
+        featured: false,
+        category: 'Open Source',
+        status: 'Verified',
+        statusType: 'verified',
+        date: 'Dec 22, 2026',
+        readTime: '2 min read',
+        title: 'Community Fork Delivers 40% Faster Local Inference on 8GB Mobile GPUs',
+        summary: 'An open-source runtime update introduced adaptive 4-bit KV-cache compression, making capable 7B-class coding assistants practical on mid-range phones and laptops.',
+        tldr: [
+          'Memory footprint drops sharply for long-context coding sessions (up to 32k tokens).',
+          'Full benchmark suite and reproducible scripts included in the release notes.',
+          'No proprietary weights required—works directly with existing GGUF models.'
+        ],
+        timeline: [
+          { date: 'Dec 15, 2026', fact: 'Pull request opened demonstrating initial memory savings on ARM devices.' },
+          { date: 'Dec 20, 2026', fact: 'Cross-platform testing completed across Android, Linux, and macOS.' },
+          { date: 'Dec 22, 2026', fact: 'Stable release tagged with prebuilt binaries and mobile benchmarks.' }
+        ],
+        receipts: [
+          { label: 'Release Notes & Benchmark Table', outlet: 'GitHub Releases', url: 'https://github.com/' },
+          { label: 'Reproducible Token/Sec Test Harness', outlet: 'Docs', url: 'https://example.com/' }
+        ],
+        videoTitle: 'Running Local Coding Models on Phone Hardware'
+      },
+      {
+        id: 'brief-003',
+        featured: false,
+        category: 'Big Tech',
+        status: 'Developing',
+        statusType: 'developing',
+        date: 'Dec 21, 2026',
+        readTime: '3 min read',
+        title: 'Major Cloud Providers Announce Unified Egress-Free Migration Tooling',
+        summary: 'Following months of developer pushback, two hyperscalers rolled out a joint API that removes data transfer fees when customers permanently exit a cloud region.',
+        tldr: [
+          'Egress fee waivers apply only to documented full-account exits within a 60-day window.',
+          'Standard ongoing multi-cloud traffic continues to be billed under existing rate cards.',
+          'Full pricing documentation and eligibility checklists are still being updated.'
+        ],
+        timeline: [
+          { date: 'Nov 30, 2026', fact: 'Developer coalition submitted open letter on cloud switching costs.' },
+          { date: 'Dec 18, 2026', fact: 'First provider posted updated terms of service for exit waivers.' },
+          { date: 'Dec 21, 2026', fact: 'Second provider confirmed matching API compatibility; rollout underway.' }
+        ],
+        receipts: [
+          { label: 'Updated Cloud Exit Pricing Terms', outlet: 'Of
